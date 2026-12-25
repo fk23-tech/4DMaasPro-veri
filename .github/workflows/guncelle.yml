@@ -25,6 +25,9 @@ jobs:
         run: |
           pip install --quiet pypdf==5.1.0
           python scripts/guncelle_vergi_dilimleri.py
+      - name: GİB engellilik indirimini kontrol et
+        if: always()
+        run: python scripts/guncelle_engellilik.py
       - name: Diyanet dinî bayram tarihlerini kontrol et
         if: always()
         run: python scripts/guncelle_dini_bayramlar.py
