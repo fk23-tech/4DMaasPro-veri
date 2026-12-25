@@ -19,5 +19,31 @@ def metin():
         return "\n".join(s.extract_text() for s in PdfReader(io.BytesIO(yanit.read())).pages)
 
 
+def ayristir(ham):
+    """{"2026": [1., 2., 3. derece aylık tutar], ...}; belge beklenen yapıda değilse ValueError."""
+    t = re.sub(r"\s+", " ", ham)
+    yillar = re.findall(r"\b(20\d\d)\s*\(\d+\)", t.split("Derece")[0])
+    satirlar = [
+        [int(x.replace(".", "")) for x in s.split()]
+        for s in re.findall(r"Derece Engelliler \([^)]*\)\s*((?:\d[\d.]*\s+)+)", t)
+    ]
+    if not yillar or len(satirlar) != 3 or any(len(s) != len(yillar) for s in satirlar):
+        raise ValueError(f"Tablo okunamadı: yıllar {yillar}, satırlar {satirlar}")
+    sonuc = {y: [s[i] for s in satirlar] for i, y in enumerate(yillar)}
+    if any(not a > b > c > 0 for a, b, c in sonuc.values()):
+        raise ValueError("Dereceler azalan sırada değil")
+    return sonuc
+
+
+def main():
+    data = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    tutarlar = data.setdefault("engellilikIndirimi", {})
+    for yil, liste in ayristir(metin()).items():
+        if int(yil) >= 2026:
+            tutarlar[yil] = liste
+    print("Engellilik indirimi:", tutarlar)
+    OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
-    print(metin()[:3000])
+    main()
