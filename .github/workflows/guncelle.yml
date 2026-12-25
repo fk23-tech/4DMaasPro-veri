@@ -1,0 +1,45 @@
+name: Asgari ücret ve vergi dilimlerini güncelle
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Bakanlık verisini kontrol et ve JSON'u güncelle
+        run: python scripts/guncelle_asgari_ucret.py
+      - name: GİB vergi dilimlerini kontrol et
+        if: always()   # Bakanlık sayfası okunamasa da vergi dilimleri kontrol edilir
+        run: |
+          pip install --quiet pypdf==5.1.0
+          python scripts/guncelle_vergi_dilimleri.py
+      - name: Diyanet dinî bayram tarihlerini kontrol et
+        if: always()
+        run: python scripts/guncelle_dini_bayramlar.py
+      - name: Değişen verileri kaydet
+        if: always()
+        run: |
+          # GitHub, 60 gün değişmeyen depoda günlük kontrolü durdurur; ayın 1'i ve 15'inde kontrol tarihi yazılır
+          case "$(date -u +%d)" in 01|15) date -u +%Y-%m-%d > son-kontrol.txt ;; esac
+          git add asgari-ucret.json son-kontrol.txt
+          if git diff --cached --quiet; then
+            echo "Veri değişmedi."
+            exit 0
+          fi
+          if git diff --cached --quiet -- asgari-ucret.json; then mesaj="Kontrol tarihi"; else mesaj="Asgari ücret verisini güncelle"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "$mesaj"
+          git push
